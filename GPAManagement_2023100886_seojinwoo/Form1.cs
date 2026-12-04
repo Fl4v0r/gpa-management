@@ -18,19 +18,11 @@ namespace GPAManagement_2023100886_seojinwoo
 
         private void Form1_Load(object sender, EventArgs e)
         {
-            try
+            if (File.Exists("grades.txt"))
             {
-                if (File.Exists("grades.txt"))
-                {
-                    Subject[] loaded = ReadSubjects("grades.txt");
-                    if (loaded != null)
-                        subjects = loaded;
-                }
-            }
-            catch (Exception error)
-            {
-                MessageBox.Show(this, "시작할 때 과목을 불러오지 못했습니다.\n" + error.Message,
-                    Text, MessageBoxButtons.OK);
+                Subject[] loaded = ReadSubjects("grades.txt");
+                if (loaded != null)
+                    subjects = loaded;
             }
 
             cmb_year.SelectedIndex = 0;
@@ -279,50 +271,42 @@ namespace GPAManagement_2023100886_seojinwoo
             if (result != DialogResult.OK)
                 return;
 
-            try
-            {
-                Subject[] loaded = ReadSubjects(path);
-                if (loaded == null)
-                    return;
+            Subject[] loaded = ReadSubjects(path);
+            if (loaded == null)
+                return;
 
-                if (subjects.Length > 0 && MessageBox.Show(this,
-                    "현재 목록을 파일의 과목으로 바꾸시겠습니까? 저장하지 않은 변경 사항은 사라집니다.",
-                    Text, MessageBoxButtons.YesNo) != DialogResult.Yes)
-                    return;
+            if (subjects.Length > 0 && MessageBox.Show(this,
+                "현재 목록을 파일의 과목으로 바꾸시겠습니까? 저장하지 않은 변경 사항은 사라집니다.",
+                Text, MessageBoxButtons.YesNo) != DialogResult.Yes)
+                return;
 
-                subjects = loaded;
-                RefreshSubjects();
-            }
-            catch (Exception e)
-            {
-                MessageBox.Show(this, "불러오기에 실패했습니다.\n" + e.Message,
-                    Text, MessageBoxButtons.OK);
-            }
+            subjects = loaded;
+            RefreshSubjects();
         }
 
         // 파일을 검사하고 과목 배열로 읽는 함수
         private Subject[] ReadSubjects(string path)
         {
             Subject[] loaded = new Subject[0];
-            StreamReader reader = new StreamReader(path);
+            StreamReader reader = null;
+            string error = "";
             try
             {
+                reader = new StreamReader(path);
                 if (reader.ReadLine() != FileHeader)
-                {
-                    reader.Close();
-                    MessageBox.Show(this, "학점 관리 프로그램에서 저장한 텍스트 파일을 선택하세요.");
-                    return null;
-                }
+                    error = "학점 관리 프로그램에서 저장한 텍스트 파일을 선택하세요.";
 
-                string line = reader.ReadLine();
-                while (line != null)
+                while (error == "")
                 {
+                    string line = reader.ReadLine();
+                    if (line == null)
+                        break;
+
                     string[] fields = line.Split('\t');
                     if (fields.Length != 6)
                     {
-                        reader.Close();
-                        MessageBox.Show(this, "파일의 과목 정보가 올바르지 않습니다.");
-                        return null;
+                        error = "파일의 과목 정보가 올바르지 않습니다.";
+                        break;
                     }
 
                     int year = Convert.ToInt32(fields[0]);
@@ -354,9 +338,8 @@ namespace GPAManagement_2023100886_seojinwoo
                         credits < num_credits.Minimum || credits > num_credits.Maximum ||
                         fields[2].Trim() == "" || !categoryFound || gradeIndex == -1)
                     {
-                        reader.Close();
-                        MessageBox.Show(this, "파일의 과목 정보가 올바르지 않습니다.");
-                        return null;
+                        error = "파일의 과목 정보가 올바르지 않습니다.";
+                        break;
                     }
 
                     Subject subject = new Subject();
@@ -369,18 +352,22 @@ namespace GPAManagement_2023100886_seojinwoo
 
                     Array.Resize(ref loaded, loaded.Length + 1);
                     loaded[loaded.Length - 1] = subject;
-                    line = reader.ReadLine();
                 }
             }
-
             catch (Exception e)
             {
+                error = "불러오기에 실패했습니다.\n" + e.Message;
+            }
+
+            if (reader != null)
                 reader.Close();
-                MessageBox.Show(this, "불러오기에 실패했습니다.\n" + e.Message, Text, MessageBoxButtons.OK);
+
+            if (error != "")
+            {
+                MessageBox.Show(this, error);
                 return null;
             }
 
-            reader.Close();
             return loaded;
         }
     }
