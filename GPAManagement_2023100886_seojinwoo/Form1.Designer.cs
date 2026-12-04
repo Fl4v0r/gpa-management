@@ -135,7 +135,7 @@
 
             this.num_credits.Name = "num_credits";
             this.num_credits.Location = new System.Drawing.Point(478, 80);
-            this.num_credits.Minimum = 1;
+            this.num_credits.Minimum = 0;
             this.num_credits.Maximum = 99;
             this.num_credits.Size = new System.Drawing.Size(88, 23);
             this.num_credits.Value = 1;
@@ -144,7 +144,7 @@
             this.cmb_grade.Name = "cmb_grade";
             this.cmb_grade.Location = new System.Drawing.Point(581, 80);
             this.cmb_grade.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.cmb_grade.Items.AddRange(new object[] { "A+", "A0", "B+", "B0", "C+", "C0", "D+", "D0", "F" });
+            this.cmb_grade.Items.AddRange(new object[] { "A+", "A0", "B+", "B0", "C+", "C0", "D+", "D0", "F", "미입력", "P", "NP" });
             this.cmb_grade.Size = new System.Drawing.Size(117, 23);
             this.cmb_grade.TabIndex = 5;
 

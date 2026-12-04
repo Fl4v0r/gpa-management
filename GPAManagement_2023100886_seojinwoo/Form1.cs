@@ -7,6 +7,7 @@ namespace GPAManagement_2023100886_seojinwoo
     public partial class Form1 : Form
     {
         private string FileHeader = "GPAManagement\t1";
+        private string[] GradedResults = { "A+", "A0", "B+", "B0", "C+", "C0", "D+", "D0", "F" };
         private double[] GradePoints = { 4.5, 4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.0, 0 };
 
         private Subject[] subjects = new Subject[0];
@@ -18,6 +19,24 @@ namespace GPAManagement_2023100886_seojinwoo
 
         private void Form1_Load(object sender, EventArgs e)
         {
+            try
+            {
+                string path = GetAutoSavePath();
+                if (File.Exists(path))
+                    subjects = ReadSubjects(path);
+                else
+                {
+                    string initialPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "grades.txt");
+                    if (File.Exists(initialPath))
+                        subjects = ReadSubjects(initialPath);
+                }
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show(this, "시작할 때 과목을 불러오지 못했습니다.\n" + error.Message,
+                    Text, MessageBoxButtons.OK);
+            }
+
             cmb_year.SelectedIndex = 0;
             cmb_semester.SelectedIndex = 0;
             RefreshSubjects();
@@ -99,6 +118,7 @@ namespace GPAManagement_2023100886_seojinwoo
 
             Array.Resize(ref subjects, subjects.Length + 1);
             subjects[subjects.Length - 1] = subject;
+            AutoSaveSubjects();
             RefreshSubjects();
         }
 
@@ -110,6 +130,8 @@ namespace GPAManagement_2023100886_seojinwoo
 
             if (!ReadSubjectInput(selected))
                 return;
+
+            AutoSaveSubjects();
             RefreshSubjects();
         }
 
@@ -131,6 +153,7 @@ namespace GPAManagement_2023100886_seojinwoo
                         subjects[next - 1] = subjects[next];
 
                     Array.Resize(ref subjects, subjects.Length - 1);
+                    AutoSaveSubjects();
                     RefreshSubjects();
                     break;
                 }
@@ -153,17 +176,25 @@ namespace GPAManagement_2023100886_seojinwoo
 
             foreach (Subject subject in subjects)
             {
-                double points = GradePoints[subject.GradeIndex] * subject.Credits;
-                totalPoints += points;
-                totalCredits += subject.Credits;
+                string grade = (string)cmb_grade.Items[subject.GradeIndex];
+                int pointIndex = GetGradePointIndex(grade);
+                bool inSelectedTerm = (subject.Year == year && subject.Semester == semester);
+                if (pointIndex >= 0)
+                {
+                    double points = GradePoints[pointIndex] * subject.Credits;
+                    totalPoints += points;
+                    totalCredits += subject.Credits;
+                    if (inSelectedTerm)
+                    {
+                        termPoints += points;
+                        termCredits += subject.Credits;
+                    }
+                }
 
-                if (subject.Year != year || subject.Semester != semester)
+                if (!inSelectedTerm)
                     continue;
 
-                termPoints += points;
-                termCredits += subject.Credits;
-                int row = dgv_subjects.Rows.Add(subject.Name, subject.Category, subject.Credits,
-                    cmb_grade.Items[subject.GradeIndex]);
+                int row = dgv_subjects.Rows.Add(subject.Name, subject.Category, subject.Credits, grade);
                 dgv_subjects.Rows[row].Tag = subject;
             }
 
@@ -172,10 +203,22 @@ namespace GPAManagement_2023100886_seojinwoo
             btn_delete.Enabled = false;
             tb_subject_name.Text = "";
             cmb_category.SelectedIndex = 0;
-            num_credits.Value = num_credits.Minimum;
-            cmb_grade.SelectedIndex = 0;
+            num_credits.Value = 1;
+            cmb_grade.SelectedItem = "미입력";
             lbl_termGpa.Text = "학기 평균 평점  " + FormatGpa(termPoints, termCredits);
             lbl_totalGpa.Text = "전체 평균 평점  " + FormatGpa(totalPoints, totalCredits);
+        }
+
+        // 평점에 반영되는 성적의 배열 위치를 찾는 함수
+        private int GetGradePointIndex(string grade)
+        {
+            for (int index = 0; index < GradedResults.Length; index++)
+            {
+                if (GradedResults[index] == grade)
+                    return index;
+            }
+
+            return -1;
         }
 
         // 평균 평점 계산 및 표시용 함수
@@ -199,17 +242,7 @@ namespace GPAManagement_2023100886_seojinwoo
 
                 try
                 {
-                    using (StreamWriter writer = new StreamWriter(dialog.FileName))
-                    {
-                        writer.WriteLine(FileHeader);
-                        foreach (Subject subject in subjects)
-                        {
-                            string line = string.Format("{0}\t{1}\t{2}\t{3}\t{4}\t{5}",
-                                subject.Year, subject.Semester, subject.Name, subject.Category, subject.Credits,
-                                cmb_grade.Items[subject.GradeIndex]);
-                            writer.WriteLine(line);
-                        }
-                    }
+                    WriteSubjects(dialog.FileName);
                 }
                 catch (Exception e)
                 {
@@ -243,6 +276,59 @@ namespace GPAManagement_2023100886_seojinwoo
                     MessageBox.Show(this, "불러오기에 실패했습니다.\n" + e.Message,
                         Text, MessageBoxButtons.OK);
                 }
+            }
+        }
+
+        // 사용자별 자동 저장 파일의 경로를 구하는 함수
+        private string GetAutoSavePath()
+        {
+            string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return Path.Combine(localData, "GPAManagement", "grades-user.txt");
+        }
+
+        // 현재 과목을 텍스트 파일로 저장하는 함수
+        private void WriteSubjects(string path)
+        {
+            using (StreamWriter writer = new StreamWriter(path))
+            {
+                writer.WriteLine(FileHeader);
+                foreach (Subject subject in subjects)
+                {
+                    string line = string.Format("{0}\t{1}\t{2}\t{3}\t{4}\t{5}",
+                        subject.Year, subject.Semester, subject.Name, subject.Category, subject.Credits,
+                        cmb_grade.Items[subject.GradeIndex]);
+                    writer.WriteLine(line);
+                }
+            }
+        }
+
+        // 임시 파일 쓰기를 마친 뒤 자동 저장 파일을 교체하는 함수
+        private void AutoSaveSubjects()
+        {
+            try
+            {
+                string path = GetAutoSavePath();
+                string directory = Path.GetDirectoryName(path);
+                Directory.CreateDirectory(directory);
+                string temporaryPath = Path.Combine(directory, Path.GetRandomFileName());
+                try
+                {
+                    WriteSubjects(temporaryPath);
+                    if (File.Exists(path))
+                        File.Replace(temporaryPath, path, null);
+                    else
+                        File.Move(temporaryPath, path);
+                }
+                finally
+                {
+                    if (File.Exists(temporaryPath))
+                        File.Delete(temporaryPath);
+                }
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show(this, "자동 저장에 실패했습니다.\n" + error.Message,
+                    Text, MessageBoxButtons.OK);
             }
         }
 
