@@ -190,7 +190,7 @@ namespace GPAManagement_2023100886_seojinwoo
             return average.ToString("0.00") + " / 4.50";
         }
 
-        private void btn_save_Click(object sender, EventArgs e)
+        private void btn_save_Click(object sender, EventArgs eventArgs)
         {
             using (SaveFileDialog dialog = new SaveFileDialog())
             {
@@ -213,18 +213,15 @@ namespace GPAManagement_2023100886_seojinwoo
                         }
                     }
                 }
-                catch (IOException ex)
+                catch (Exception e)
                 {
-                    ShowFileError("저장", ex);
-                }
-                catch (UnauthorizedAccessException ex)
-                {
-                    ShowFileError("저장", ex);
+                    MessageBox.Show(this, "저장에 실패했습니다.\n" + e.Message,
+                        Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
 
-        private void btn_load_Click(object sender, EventArgs e)
+        private void btn_load_Click(object sender, EventArgs eventArgs)
         {
             using (OpenFileDialog dialog = new OpenFileDialog())
             {
@@ -243,21 +240,10 @@ namespace GPAManagement_2023100886_seojinwoo
                     subjects = loaded;
                     RefreshSubjects();
                 }
-                catch (IOException ex)
+                catch (Exception e)
                 {
-                    ShowFileError("불러오기", ex);
-                }
-                catch (UnauthorizedAccessException ex)
-                {
-                    ShowFileError("불러오기", ex);
-                }
-                catch (FormatException ex)
-                {
-                    ShowFileError("불러오기", ex);
-                }
-                catch (DecoderFallbackException ex)
-                {
-                    ShowFileError("불러오기", ex);
+                    MessageBox.Show(this, "불러오기에 실패했습니다.\n" + e.Message,
+                        Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
@@ -289,13 +275,9 @@ namespace GPAManagement_2023100886_seojinwoo
                         semester = int.Parse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture);
                         credits = int.Parse(fields[4], NumberStyles.None, CultureInfo.InvariantCulture);
                     }
-                    catch (FormatException)
+                    catch (Exception e)
                     {
-                        throw new FormatException(rowError);
-                    }
-                    catch (OverflowException)
-                    {
-                        throw new FormatException(rowError);
+                        throw new FormatException(rowError, e);
                     }
 
                     bool categoryFound = false;
@@ -344,13 +326,6 @@ namespace GPAManagement_2023100886_seojinwoo
 
             Array.Resize(ref loaded, count);
             return loaded;
-        }
-
-        // 파일 입출력 오류 메시지를 표시하는 함수
-        private void ShowFileError(string action, Exception error)
-        {
-            MessageBox.Show(this, action + "에 실패했습니다.\n" + error.Message,
-                Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
