@@ -21,7 +21,11 @@ namespace GPAManagement_2023100886_seojinwoo
             try
             {
                 if (File.Exists("grades.txt"))
-                    subjects = ReadSubjects("grades.txt");
+                {
+                    Subject[] loaded = ReadSubjects("grades.txt");
+                    if (loaded != null)
+                        subjects = loaded;
+                }
             }
             catch (Exception error)
             {
@@ -194,77 +198,81 @@ namespace GPAManagement_2023100886_seojinwoo
 
         private void btn_save_Click(object sender, EventArgs eventArgs)
         {
-            using (SaveFileDialog dialog = new SaveFileDialog())
-            {
-                dialog.Filter = "텍스트 파일 (*.txt)|*.txt";
-                dialog.DefaultExt = "txt";
-                dialog.FileName = "my-grades.txt";
-                if (dialog.ShowDialog() != DialogResult.OK)
-                    return;
+            SaveFileDialog dialog = new SaveFileDialog();
+            dialog.Filter = "텍스트 파일 (*.txt)|*.txt";
+            dialog.DefaultExt = "txt";
+            dialog.FileName = "my-grades.txt";
+            DialogResult result = dialog.ShowDialog();
+            string path = dialog.FileName;
+            dialog.Dispose();
+            if (result != DialogResult.OK)
+                return;
 
-                try
+            // 과목명에 파일 구분 문자가 있는지 확인하는 부분
+            foreach (Subject subject in subjects)
+            {
+                foreach (char character in subject.Name)
                 {
-                    if (string.Equals(Path.GetFileName(dialog.FileName), "grades.txt", StringComparison.OrdinalIgnoreCase))
+                    if (character == '\t' || character == '\r' || character == '\n')
                     {
-                        MessageBox.Show(this, "기본 교과목 파일과 다른 이름으로 저장하세요.");
+                        MessageBox.Show(this, "탭이나 줄바꿈이 포함된 과목명은 저장할 수 없습니다.");
                         return;
                     }
+                }
+            }
 
-                    // 탭으로 구분하는 파일 형식에 맞는지 확인하는 부분
+            try
+            {
+                StreamWriter writer = new StreamWriter(path);
+                try
+                {
+                    writer.WriteLine(FileHeader);
                     foreach (Subject subject in subjects)
                     {
-                        if (subject.Name.IndexOf('\t') >= 0 || subject.Name.IndexOf('\r') >= 0 ||
-                            subject.Name.IndexOf('\n') >= 0)
-                        {
-                            MessageBox.Show(this, "탭이나 줄바꿈이 포함된 과목명은 저장할 수 없습니다.");
-                            return;
-                        }
-                    }
-
-                    using (StreamWriter writer = new StreamWriter(dialog.FileName))
-                    {
-                        writer.WriteLine(FileHeader);
-                        foreach (Subject subject in subjects)
-                        {
-                            string line = string.Format("{0}\t{1}\t{2}\t{3}\t{4}\t{5}",
-                                subject.Year, subject.Semester, subject.Name, subject.Category, subject.Credits,
-                                cmb_grade.Items[subject.GradeIndex]);
-                            writer.WriteLine(line);
-                        }
+                        string line = subject.Year + "\t" + subject.Semester + "\t" + subject.Name + "\t" +
+                            subject.Category + "\t" + subject.Credits + "\t" + cmb_grade.Items[subject.GradeIndex];
+                        writer.WriteLine(line);
                     }
                 }
-                catch (Exception e)
+                finally
                 {
-                    MessageBox.Show(this, "저장에 실패했습니다.\n" + e.Message,
-                        Text, MessageBoxButtons.OK);
+                    writer.Close();
                 }
+            }
+            catch (Exception e)
+            {
+                MessageBox.Show(this, "저장에 실패했습니다.\n" + e.Message, Text, MessageBoxButtons.OK);
             }
         }
 
         private void btn_load_Click(object sender, EventArgs eventArgs)
         {
-            using (OpenFileDialog dialog = new OpenFileDialog())
+            OpenFileDialog dialog = new OpenFileDialog();
+            dialog.Filter = "텍스트 파일 (*.txt)|*.txt";
+            DialogResult result = dialog.ShowDialog();
+            string path = dialog.FileName;
+            dialog.Dispose();
+            if (result != DialogResult.OK)
+                return;
+
+            try
             {
-                dialog.Filter = "텍스트 파일 (*.txt)|*.txt";
-                if (dialog.ShowDialog() != DialogResult.OK)
+                Subject[] loaded = ReadSubjects(path);
+                if (loaded == null)
                     return;
 
-                try
-                {
-                    Subject[] loaded = ReadSubjects(dialog.FileName);
-                    if (subjects.Length > 0 && MessageBox.Show(this,
-                        "현재 목록을 파일의 과목으로 바꾸시겠습니까? 저장하지 않은 변경 사항은 사라집니다.",
-                        Text, MessageBoxButtons.YesNo) != DialogResult.Yes)
-                        return;
+                if (subjects.Length > 0 && MessageBox.Show(this,
+                    "현재 목록을 파일의 과목으로 바꾸시겠습니까? 저장하지 않은 변경 사항은 사라집니다.",
+                    Text, MessageBoxButtons.YesNo) != DialogResult.Yes)
+                    return;
 
-                    subjects = loaded;
-                    RefreshSubjects();
-                }
-                catch (Exception e)
-                {
-                    MessageBox.Show(this, "불러오기에 실패했습니다.\n" + e.Message,
-                        Text, MessageBoxButtons.OK);
-                }
+                subjects = loaded;
+                RefreshSubjects();
+            }
+            catch (Exception e)
+            {
+                MessageBox.Show(this, "불러오기에 실패했습니다.\n" + e.Message,
+                    Text, MessageBoxButtons.OK);
             }
         }
 
@@ -272,22 +280,28 @@ namespace GPAManagement_2023100886_seojinwoo
         private Subject[] ReadSubjects(string path)
         {
             Subject[] loaded = new Subject[0];
-            using (StreamReader reader = new StreamReader(path))
+            StreamReader reader = new StreamReader(path);
+            try
             {
                 if (reader.ReadLine() != FileHeader)
-                    throw new FormatException("학점 관리 프로그램에서 저장한 텍스트 파일을 선택하세요.");
+                {
+                    MessageBox.Show(this, "학점 관리 프로그램에서 저장한 텍스트 파일을 선택하세요.");
+                    return null;
+                }
 
                 string line = reader.ReadLine();
                 while (line != null)
                 {
                     string[] fields = line.Split('\t');
-                    string rowError = (loaded.Length + 2) + "번째 줄의 과목 정보가 올바르지 않습니다.";
                     if (fields.Length != 6)
-                        throw new FormatException(rowError);
+                    {
+                        MessageBox.Show(this, "파일의 과목 정보가 올바르지 않습니다.");
+                        return null;
+                    }
 
-                    int year = int.Parse(fields[0]);
-                    int semester = int.Parse(fields[1]);
-                    int credits = int.Parse(fields[4]);
+                    int year = Convert.ToInt32(fields[0]);
+                    int semester = Convert.ToInt32(fields[1]);
+                    int credits = Convert.ToInt32(fields[4]);
 
                     bool categoryFound = false;
                     foreach (string category in cmb_category.Items)
@@ -314,7 +328,8 @@ namespace GPAManagement_2023100886_seojinwoo
                         credits < num_credits.Minimum || credits > num_credits.Maximum ||
                         fields[2].Trim() == "" || !categoryFound || gradeIndex == -1)
                     {
-                        throw new FormatException(rowError);
+                        MessageBox.Show(this, "파일의 과목 정보가 올바르지 않습니다.");
+                        return null;
                     }
 
                     Subject subject = new Subject();
@@ -329,6 +344,11 @@ namespace GPAManagement_2023100886_seojinwoo
                     loaded[loaded.Length - 1] = subject;
                     line = reader.ReadLine();
                 }
+            }
+
+            finally
+            {
+                reader.Close();
             }
 
             return loaded;
