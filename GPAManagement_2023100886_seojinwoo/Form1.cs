@@ -1,14 +1,12 @@
 ﻿using System;
-using System.Globalization;
 using System.IO;
-using System.Text;
 using System.Windows.Forms;
 
 namespace GPAManagement_2023100886_seojinwoo
 {
     public partial class Form1 : Form
     {
-        private const string FileHeader = "GPAManagement\t1";
+        private string FileHeader = "GPAManagement\t1";
         private double[] GradePoints = { 4.5, 4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.0, 0 };
 
         private Subject[] subjects = new Subject[0];
@@ -122,7 +120,7 @@ namespace GPAManagement_2023100886_seojinwoo
                 return;
 
             if (MessageBox.Show(this, "선택한 과목을 삭제하시겠습니까?", Text,
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                MessageBoxButtons.YesNo) != DialogResult.Yes)
                 return;
 
             for (int index = 0; index < subjects.Length; index++)
@@ -149,8 +147,8 @@ namespace GPAManagement_2023100886_seojinwoo
 
             double termPoints = 0;
             double totalPoints = 0;
-            long termCredits = 0;
-            long totalCredits = 0;
+            int termCredits = 0;
+            int totalCredits = 0;
             dgv_subjects.Rows.Clear();
 
             foreach (Subject subject in subjects)
@@ -181,12 +179,12 @@ namespace GPAManagement_2023100886_seojinwoo
         }
 
         // 평균 평점 계산 및 표시용 함수
-        private string FormatGpa(double points, long credits)
+        private string FormatGpa(double points, int credits)
         {
             if (credits == 0)
                 return "—";
 
-            double average = Math.Round(points * 100 / credits, MidpointRounding.AwayFromZero) / 100;
+            double average = points / credits;
             return average.ToString("0.00") + " / 4.50";
         }
 
@@ -196,17 +194,17 @@ namespace GPAManagement_2023100886_seojinwoo
             {
                 dialog.Filter = "텍스트 파일 (*.txt)|*.txt";
                 dialog.DefaultExt = "txt";
-                if (dialog.ShowDialog(this) != DialogResult.OK)
+                if (dialog.ShowDialog() != DialogResult.OK)
                     return;
 
                 try
                 {
-                    using (StreamWriter writer = new StreamWriter(dialog.FileName, false, new UTF8Encoding(true)))
+                    using (StreamWriter writer = new StreamWriter(dialog.FileName))
                     {
                         writer.WriteLine(FileHeader);
                         foreach (Subject subject in subjects)
                         {
-                            string line = string.Format(CultureInfo.InvariantCulture, "{0}\t{1}\t{2}\t{3}\t{4}\t{5}",
+                            string line = string.Format("{0}\t{1}\t{2}\t{3}\t{4}\t{5}",
                                 subject.Year, subject.Semester, subject.Name, subject.Category, subject.Credits,
                                 cmb_grade.Items[subject.GradeIndex]);
                             writer.WriteLine(line);
@@ -216,7 +214,7 @@ namespace GPAManagement_2023100886_seojinwoo
                 catch (Exception e)
                 {
                     MessageBox.Show(this, "저장에 실패했습니다.\n" + e.Message,
-                        Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        Text, MessageBoxButtons.OK);
                 }
             }
         }
@@ -226,7 +224,7 @@ namespace GPAManagement_2023100886_seojinwoo
             using (OpenFileDialog dialog = new OpenFileDialog())
             {
                 dialog.Filter = "텍스트 파일 (*.txt)|*.txt";
-                if (dialog.ShowDialog(this) != DialogResult.OK)
+                if (dialog.ShowDialog() != DialogResult.OK)
                     return;
 
                 try
@@ -234,7 +232,7 @@ namespace GPAManagement_2023100886_seojinwoo
                     Subject[] loaded = ReadSubjects(dialog.FileName);
                     if (subjects.Length > 0 && MessageBox.Show(this,
                         "현재 목록을 파일의 과목으로 바꾸시겠습니까? 저장하지 않은 변경 사항은 사라집니다.",
-                        Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                        Text, MessageBoxButtons.YesNo) != DialogResult.Yes)
                         return;
 
                     subjects = loaded;
@@ -243,7 +241,7 @@ namespace GPAManagement_2023100886_seojinwoo
                 catch (Exception e)
                 {
                     MessageBox.Show(this, "불러오기에 실패했습니다.\n" + e.Message,
-                        Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        Text, MessageBoxButtons.OK);
                 }
             }
         }
@@ -251,9 +249,8 @@ namespace GPAManagement_2023100886_seojinwoo
         // 파일을 검사하고 과목 배열로 읽는 함수
         private Subject[] ReadSubjects(string path)
         {
-            Subject[] loaded = new Subject[8];
-            int count = 0;
-            using (StreamReader reader = new StreamReader(path, new UTF8Encoding(false, true)))
+            Subject[] loaded = new Subject[0];
+            using (StreamReader reader = new StreamReader(path))
             {
                 if (reader.ReadLine() != FileHeader)
                     throw new FormatException("학점 관리 프로그램에서 저장한 텍스트 파일을 선택하세요.");
@@ -262,23 +259,13 @@ namespace GPAManagement_2023100886_seojinwoo
                 while (line != null)
                 {
                     string[] fields = line.Split('\t');
-                    string rowError = (count + 2) + "번째 줄의 과목 정보가 올바르지 않습니다.";
+                    string rowError = (loaded.Length + 2) + "번째 줄의 과목 정보가 올바르지 않습니다.";
                     if (fields.Length != 6)
                         throw new FormatException(rowError);
 
-                    int year;
-                    int semester;
-                    int credits;
-                    try
-                    {
-                        year = int.Parse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture);
-                        semester = int.Parse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture);
-                        credits = int.Parse(fields[4], NumberStyles.None, CultureInfo.InvariantCulture);
-                    }
-                    catch (Exception e)
-                    {
-                        throw new FormatException(rowError, e);
-                    }
+                    int year = int.Parse(fields[0]);
+                    int semester = int.Parse(fields[1]);
+                    int credits = int.Parse(fields[4]);
 
                     bool categoryFound = false;
                     foreach (string category in cmb_category.Items)
@@ -316,15 +303,12 @@ namespace GPAManagement_2023100886_seojinwoo
                     subject.Credits = credits;
                     subject.GradeIndex = gradeIndex;
 
-                    if (count == loaded.Length)
-                        Array.Resize(ref loaded, loaded.Length * 2);
-                    loaded[count] = subject;
-                    count++;
+                    Array.Resize(ref loaded, loaded.Length + 1);
+                    loaded[loaded.Length - 1] = subject;
                     line = reader.ReadLine();
                 }
             }
 
-            Array.Resize(ref loaded, count);
             return loaded;
         }
     }
