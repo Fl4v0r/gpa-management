@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -12,17 +11,7 @@ namespace GPAManagement_2023100886_seojinwoo
         private const string FileHeader = "GPAManagement\t1";
         private static readonly decimal[] GradePoints = { 4.5m, 4.0m, 3.5m, 3.0m, 2.5m, 2.0m, 1.5m, 1.0m, 0m };
 
-        private sealed class Course
-        {
-            public int Year;
-            public int Semester;
-            public string Name;
-            public string Category;
-            public int Credits;
-            public int GradeIndex;
-        }
-
-        private List<Course> courses = new List<Course>();
+        private Course[] courses = new Course[0];
 
         public Form1()
         {
@@ -69,24 +58,23 @@ namespace GPAManagement_2023100886_seojinwoo
             cmb_grade.SelectedIndex = course.GradeIndex;
         }
 
-        private Course ReadCourse()
+        private bool ReadCourseInput(Course course)
         {
             string name = tb_name.Text.Trim();
             if (!ValidCourseName(name))
             {
                 MessageBox.Show(this, "과목명을 입력하세요. 탭과 줄바꿈은 사용할 수 없습니다.");
                 tb_name.Focus();
-                return null;
+                return false;
             }
 
-            Course course = new Course();
             course.Year = cmb_year.SelectedIndex + 1;
             course.Semester = cmb_semester.SelectedIndex + 1;
             course.Name = name;
             course.Category = (string)cmb_category.SelectedItem;
             course.Credits = (int)num_credits.Value;
             course.GradeIndex = cmb_grade.SelectedIndex;
-            return course;
+            return true;
         }
 
         private static bool ValidCourseName(string name)
@@ -100,11 +88,12 @@ namespace GPAManagement_2023100886_seojinwoo
 
         private void btn_add_Click(object sender, EventArgs e)
         {
-            Course course = ReadCourse();
-            if (course == null)
+            Course course = new Course();
+            if (!ReadCourseInput(course))
                 return;
 
-            courses.Add(course);
+            Array.Resize(ref courses, courses.Length + 1);
+            courses[courses.Length - 1] = course;
             RefreshCourses();
         }
 
@@ -114,11 +103,8 @@ namespace GPAManagement_2023100886_seojinwoo
             if (selected == null)
                 return;
 
-            Course updated = ReadCourse();
-            if (updated == null)
+            if (!ReadCourseInput(selected))
                 return;
-
-            courses[courses.IndexOf(selected)] = updated;
             RefreshCourses();
         }
 
@@ -132,8 +118,19 @@ namespace GPAManagement_2023100886_seojinwoo
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            courses.Remove(selected);
-            RefreshCourses();
+            for (int index = 0; index < courses.Length; index++)
+            {
+                if (courses[index] == selected)
+                {
+                    // 삭제한 자리 뒤의 과목을 한 칸씩 앞으로 옮긴다.
+                    for (int next = index + 1; next < courses.Length; next++)
+                        courses[next - 1] = courses[next];
+
+                    Array.Resize(ref courses, courses.Length - 1);
+                    RefreshCourses();
+                    break;
+                }
+            }
         }
 
         private void RefreshCourses()
@@ -231,8 +228,8 @@ namespace GPAManagement_2023100886_seojinwoo
 
                 try
                 {
-                    List<Course> loaded = ReadCourses(dialog.FileName);
-                    if (courses.Count > 0 && MessageBox.Show(this,
+                    Course[] loaded = ReadCourses(dialog.FileName);
+                    if (courses.Length > 0 && MessageBox.Show(this,
                         "현재 목록을 파일의 과목으로 바꾸시겠습니까? 저장하지 않은 변경 사항은 사라집니다.",
                         Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                         return;
@@ -259,43 +256,53 @@ namespace GPAManagement_2023100886_seojinwoo
             }
         }
 
-        private List<Course> ReadCourses(string path)
+        private Course[] ReadCourses(string path)
         {
-            string[] lines = File.ReadAllLines(path, new UTF8Encoding(false, true));
-            if (lines.Length == 0 || lines[0] != FileHeader)
-                throw new FormatException("학점 관리 프로그램에서 저장한 텍스트 파일을 선택하세요.");
-
-            // 파일 전체가 유효한 경우에만 현재 과목 목록을 교체한다.
-            List<Course> loaded = new List<Course>();
-            for (int index = 1; index < lines.Length; index++)
+            // 검사가 끝날 때까지 기존 목록과 별도 배열에 보관한다.
+            Course[] loaded = new Course[8];
+            int count = 0;
+            using (StreamReader reader = new StreamReader(path, new UTF8Encoding(false, true)))
             {
-                string[] fields = lines[index].Split('\t');
-                int year;
-                int semester;
-                int credits;
-                if (fields.Length != 6 ||
-                    !int.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out year) ||
-                    year < 1 || year > cmb_year.Items.Count ||
-                    !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out semester) ||
-                    semester < 1 || semester > cmb_semester.Items.Count ||
-                    !ValidCourseName(fields[2]) || !cmb_category.Items.Contains(fields[3]) ||
-                    !int.TryParse(fields[4], NumberStyles.None, CultureInfo.InvariantCulture, out credits) ||
-                    credits < num_credits.Minimum || credits > num_credits.Maximum ||
-                    !cmb_grade.Items.Contains(fields[5]))
-                {
-                    throw new FormatException((index + 1) + "번째 줄의 과목 정보가 올바르지 않습니다.");
-                }
+                if (reader.ReadLine() != FileHeader)
+                    throw new FormatException("학점 관리 프로그램에서 저장한 텍스트 파일을 선택하세요.");
 
-                Course course = new Course();
-                course.Year = year;
-                course.Semester = semester;
-                course.Name = fields[2];
-                course.Category = fields[3];
-                course.Credits = credits;
-                course.GradeIndex = cmb_grade.Items.IndexOf(fields[5]);
-                loaded.Add(course);
+                string line = reader.ReadLine();
+                while (line != null)
+                {
+                    string[] fields = line.Split('\t');
+                    int year;
+                    int semester;
+                    int credits;
+                    if (fields.Length != 6 ||
+                        !int.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out year) ||
+                        year < 1 || year > cmb_year.Items.Count ||
+                        !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out semester) ||
+                        semester < 1 || semester > cmb_semester.Items.Count ||
+                        !ValidCourseName(fields[2]) || !cmb_category.Items.Contains(fields[3]) ||
+                        !int.TryParse(fields[4], NumberStyles.None, CultureInfo.InvariantCulture, out credits) ||
+                        credits < num_credits.Minimum || credits > num_credits.Maximum ||
+                        !cmb_grade.Items.Contains(fields[5]))
+                    {
+                        throw new FormatException((count + 2) + "번째 줄의 과목 정보가 올바르지 않습니다.");
+                    }
+
+                    Course course = new Course();
+                    course.Year = year;
+                    course.Semester = semester;
+                    course.Name = fields[2];
+                    course.Category = fields[3];
+                    course.Credits = credits;
+                    course.GradeIndex = cmb_grade.Items.IndexOf(fields[5]);
+
+                    if (count == loaded.Length)
+                        Array.Resize(ref loaded, loaded.Length * 2);
+                    loaded[count] = course;
+                    count++;
+                    line = reader.ReadLine();
+                }
             }
 
+            Array.Resize(ref loaded, count);
             return loaded;
         }
 
@@ -304,5 +311,15 @@ namespace GPAManagement_2023100886_seojinwoo
             MessageBox.Show(this, action + "에 실패했습니다.\n" + error.Message,
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    class Course
+    {
+        public int Year;
+        public int Semester;
+        public string Name;
+        public string Category;
+        public int Credits;
+        public int GradeIndex;
     }
 }
