@@ -24,7 +24,9 @@ MacBook Air M4(macOS)와 Windows 데스크톱에서 같은 GitHub 저장소를 �
 ## 프로젝트 구현 규칙
 
 - 사용자가 요청한 범위에서 Codex가 프로그램과 Windows Forms 화면을 구현하거나 수정할 수 있다.
-- Visual Studio 2022와 .NET Framework 4.8을 대상으로 작성한다. 주요 화면 컨트롤과 이벤트 연결은 `MainForm.Designer.cs`의 `InitializeComponent`에서 관리한다.
+- Visual Studio 2022와 .NET Framework 4.8을 대상으로 작성한다. 주요 화면 컨트롤과 이벤트 연결은 `Form1.Designer.cs`의 `InitializeComponent`에서 관리한다.
+- 단일 폼은 `Form1.cs`와 `Form1.Designer.cs`를 사용한다. 초기화는 `Form1_Load`에서 하고 이벤트 메서드는 `btn_save_Click`처럼 컨트롤명과 이벤트명을 연결해 작성한다.
+- 컨트롤 이름은 `btn_`, `tb_`, `num_` 등 형식별 접두사와 역할을 조합한다. 강의자료 PDF는 저장소 밖에서 참고한다.
 - 기본 컨트롤의 색상, 글꼴, 버튼 스타일을 사용한다. 배열, 반복문, 조건문, 클래스, 이벤트, 파일 입출력을 중심으로 작성한다.
 - 역할이 드러나는 변수명을 사용하고 평점 계산과 파일 유효성 검사처럼 설명이 필요한 곳에는 한국어 주석을 둔다.
 - 기능은 요청 범위에 맞춘다. LINQ, 디자인 패턴, 외부 라이브러리, 데이터베이스, 별도 디자인 시스템의 도입을 피한다.

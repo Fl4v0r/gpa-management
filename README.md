@@ -14,7 +14,7 @@
 
 ## 실행과 화면 수정
 
-Windows의 Visual Studio 2022에서 **.NET 데스크톱 개발** 워크로드와 **.NET Framework 4.8 대상 지정 팩**을 설치한 뒤 `GPAManagement.sln`을 연다. **Ctrl+Shift+B**로 빌드하고 **F5**로 실행한다. 화면은 솔루션 탐색기에서 `MainForm.cs`를 우클릭하고 **디자이너 보기**를 선택해 수정할 수 있다.
+Windows의 Visual Studio 2022에서 **.NET 데스크톱 개발** 워크로드와 **.NET Framework 4.8 대상 지정 팩**을 설치한 뒤 `GPAManagement.sln`을 연다. **Ctrl+Shift+B**로 빌드하고 **F5**로 실행한다. 화면은 솔루션 탐색기에서 `Form1.cs`를 우클릭하고 **디자이너 보기**를 선택해 수정할 수 있다.
 
 ## 사용 방법
 

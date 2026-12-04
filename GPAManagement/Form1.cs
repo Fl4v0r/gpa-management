@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace GPAManagement
 {
-    public partial class MainForm : Form
+    public partial class Form1 : Form
     {
         private const string FileHeader = "GPAManagement\t1";
         private static readonly decimal[] GradePoints = { 4.5m, 4.0m, 3.5m, 3.0m, 2.5m, 2.0m, 1.5m, 1.0m, 0m };
@@ -24,76 +24,81 @@ namespace GPAManagement
 
         private List<Course> courses = new List<Course>();
 
-        public MainForm()
+        public Form1()
         {
             InitializeComponent();
-            yearBox.SelectedIndex = 0;
-            semesterBox.SelectedIndex = 0;
+        }
+
+        private void Form1_Load(object sender, EventArgs e)
+        {
+            cmb_year.SelectedIndex = 0;
+            cmb_semester.SelectedIndex = 0;
             RefreshCourses();
         }
 
-        private void TermChanged(object sender, EventArgs e)
+        private void cmb_year_SelectedIndexChanged(object sender, EventArgs e)
         {
             RefreshCourses();
         }
 
-        private void ResetEditor()
+        private void cmb_semester_SelectedIndexChanged(object sender, EventArgs e)
         {
-            nameBox.Clear();
-            categoryBox.SelectedIndex = 0;
-            creditsBox.Value = creditsBox.Minimum;
-            gradeBox.SelectedIndex = 0;
+            RefreshCourses();
         }
 
         private Course SelectedCourse()
         {
-            return courseGrid.SelectedRows.Count == 0
-                ? null
-                : (Course)courseGrid.SelectedRows[0].Tag;
+            if (dgv_courses.SelectedRows.Count == 0)
+                return null;
+
+            return (Course)dgv_courses.SelectedRows[0].Tag;
         }
 
-        private void GridSelectionChanged(object sender, EventArgs e)
+        private void dgv_courses_SelectionChanged(object sender, EventArgs e)
         {
             Course course = SelectedCourse();
-            editButton.Enabled = course != null;
-            deleteButton.Enabled = course != null;
+            btn_edit.Enabled = course != null;
+            btn_delete.Enabled = course != null;
 
             if (course == null)
                 return;
 
-            nameBox.Text = course.Name;
-            categoryBox.SelectedItem = course.Category;
-            creditsBox.Value = course.Credits;
-            gradeBox.SelectedIndex = course.GradeIndex;
+            tb_name.Text = course.Name;
+            cmb_category.SelectedItem = course.Category;
+            num_credits.Value = course.Credits;
+            cmb_grade.SelectedIndex = course.GradeIndex;
         }
 
         private Course ReadCourse()
         {
-            string name = nameBox.Text.Trim();
+            string name = tb_name.Text.Trim();
             if (!ValidCourseName(name))
             {
                 MessageBox.Show(this, "과목명을 입력하세요. 탭과 줄바꿈은 사용할 수 없습니다.");
-                nameBox.Focus();
+                tb_name.Focus();
                 return null;
             }
 
-            return new Course
-            {
-                Year = yearBox.SelectedIndex + 1,
-                Semester = semesterBox.SelectedIndex + 1,
-                Name = name,
-                Category = (string)categoryBox.SelectedItem,
-                Credits = (int)creditsBox.Value,
-                GradeIndex = gradeBox.SelectedIndex
-            };
+            Course course = new Course();
+            course.Year = cmb_year.SelectedIndex + 1;
+            course.Semester = cmb_semester.SelectedIndex + 1;
+            course.Name = name;
+            course.Category = (string)cmb_category.SelectedItem;
+            course.Credits = (int)num_credits.Value;
+            course.GradeIndex = cmb_grade.SelectedIndex;
+            return course;
         }
 
         private static bool ValidCourseName(string name)
         {
-            return !string.IsNullOrWhiteSpace(name) && name.IndexOfAny(new[] { '\t', '\r', '\n' }) < 0;
+            if (string.IsNullOrWhiteSpace(name))
+                return false;
+
+            char[] invalidCharacters = { '\t', '\r', '\n' };
+            return name.IndexOfAny(invalidCharacters) < 0;
         }
 
-        private void AddCourse(object sender, EventArgs e)
+        private void btn_add_Click(object sender, EventArgs e)
         {
             Course course = ReadCourse();
             if (course == null)
@@ -103,7 +108,7 @@ namespace GPAManagement
             RefreshCourses();
         }
 
-        private void EditCourse(object sender, EventArgs e)
+        private void btn_edit_Click(object sender, EventArgs e)
         {
             Course selected = SelectedCourse();
             if (selected == null)
@@ -117,7 +122,7 @@ namespace GPAManagement
             RefreshCourses();
         }
 
-        private void DeleteCourse(object sender, EventArgs e)
+        private void btn_delete_Click(object sender, EventArgs e)
         {
             Course selected = SelectedCourse();
             if (selected == null)
@@ -133,13 +138,16 @@ namespace GPAManagement
 
         private void RefreshCourses()
         {
-            int year = yearBox.SelectedIndex + 1;
-            int semester = semesterBox.SelectedIndex + 1;
+            int year = cmb_year.SelectedIndex + 1;
+            int semester = cmb_semester.SelectedIndex + 1;
+            if (year == 0 || semester == 0)
+                return;
+
             decimal termPoints = 0;
             decimal totalPoints = 0;
             long termCredits = 0;
             long totalCredits = 0;
-            courseGrid.Rows.Clear();
+            dgv_courses.Rows.Clear();
 
             // 과목별 평점에 학점을 곱하고, 합계를 해당 범위의 학점 합계로 나눈다.
             foreach (Course course in courses)
@@ -153,26 +161,33 @@ namespace GPAManagement
 
                 termPoints += points;
                 termCredits += course.Credits;
-                int row = courseGrid.Rows.Add(course.Name, course.Category, course.Credits,
-                    gradeBox.Items[course.GradeIndex]);
-                courseGrid.Rows[row].Tag = course;
+                int row = dgv_courses.Rows.Add(course.Name, course.Category, course.Credits,
+                    cmb_grade.Items[course.GradeIndex]);
+                dgv_courses.Rows[row].Tag = course;
             }
 
             // 행을 다시 채우면 자동으로 선택될 수 있으므로 입력란도 초기화한다.
-            courseGrid.ClearSelection();
-            editButton.Enabled = false;
-            deleteButton.Enabled = false;
-            ResetEditor();
-            termGpaLabel.Text = "학기 평균 평점  " + FormatGpa(termPoints, termCredits);
-            totalGpaLabel.Text = "전체 평균 평점  " + FormatGpa(totalPoints, totalCredits);
+            dgv_courses.ClearSelection();
+            btn_edit.Enabled = false;
+            btn_delete.Enabled = false;
+            tb_name.Clear();
+            cmb_category.SelectedIndex = 0;
+            num_credits.Value = num_credits.Minimum;
+            cmb_grade.SelectedIndex = 0;
+            lbl_termGpa.Text = "학기 평균 평점  " + FormatGpa(termPoints, termCredits);
+            lbl_totalGpa.Text = "전체 평균 평점  " + FormatGpa(totalPoints, totalCredits);
         }
 
         private static string FormatGpa(decimal points, long credits)
         {
-            return credits == 0 ? "—" : (points / credits).ToString("0.00") + " / 4.50";
+            if (credits == 0)
+                return "—";
+
+            decimal average = points / credits;
+            return average.ToString("0.00") + " / 4.50";
         }
 
-        private void SaveCourses(object sender, EventArgs e)
+        private void btn_save_Click(object sender, EventArgs e)
         {
             using (SaveFileDialog dialog = new SaveFileDialog())
             {
@@ -183,22 +198,17 @@ namespace GPAManagement
 
                 try
                 {
-                    string[] lines = new string[courses.Count + 1];
-                    lines[0] = FileHeader;
-                    for (int index = 0; index < courses.Count; index++)
+                    using (StreamWriter writer = new StreamWriter(dialog.FileName, false, new UTF8Encoding(true)))
                     {
-                        Course course = courses[index];
-                        lines[index + 1] = string.Join("\t", new[]
+                        writer.WriteLine(FileHeader);
+                        foreach (Course course in courses)
                         {
-                            course.Year.ToString(CultureInfo.InvariantCulture),
-                            course.Semester.ToString(CultureInfo.InvariantCulture),
-                            course.Name,
-                            course.Category,
-                            course.Credits.ToString(CultureInfo.InvariantCulture),
-                            (string)gradeBox.Items[course.GradeIndex]
-                        });
+                            string line = string.Format(CultureInfo.InvariantCulture, "{0}\t{1}\t{2}\t{3}\t{4}\t{5}",
+                                course.Year, course.Semester, course.Name, course.Category, course.Credits,
+                                cmb_grade.Items[course.GradeIndex]);
+                            writer.WriteLine(line);
+                        }
                     }
-                    File.WriteAllLines(dialog.FileName, lines, new UTF8Encoding(true));
                 }
                 catch (IOException ex)
                 {
@@ -211,7 +221,7 @@ namespace GPAManagement
             }
         }
 
-        private void LoadCourses(object sender, EventArgs e)
+        private void btn_load_Click(object sender, EventArgs e)
         {
             using (OpenFileDialog dialog = new OpenFileDialog())
             {
@@ -265,26 +275,25 @@ namespace GPAManagement
                 int credits;
                 if (fields.Length != 6 ||
                     !int.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out year) ||
-                    year < 1 || year > yearBox.Items.Count ||
+                    year < 1 || year > cmb_year.Items.Count ||
                     !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out semester) ||
-                    semester < 1 || semester > semesterBox.Items.Count ||
-                    !ValidCourseName(fields[2]) || !categoryBox.Items.Contains(fields[3]) ||
+                    semester < 1 || semester > cmb_semester.Items.Count ||
+                    !ValidCourseName(fields[2]) || !cmb_category.Items.Contains(fields[3]) ||
                     !int.TryParse(fields[4], NumberStyles.None, CultureInfo.InvariantCulture, out credits) ||
-                    credits < creditsBox.Minimum || credits > creditsBox.Maximum ||
-                    !gradeBox.Items.Contains(fields[5]))
+                    credits < num_credits.Minimum || credits > num_credits.Maximum ||
+                    !cmb_grade.Items.Contains(fields[5]))
                 {
                     throw new FormatException((index + 1) + "번째 줄의 과목 정보가 올바르지 않습니다.");
                 }
 
-                loaded.Add(new Course
-                {
-                    Year = year,
-                    Semester = semester,
-                    Name = fields[2],
-                    Category = fields[3],
-                    Credits = credits,
-                    GradeIndex = gradeBox.Items.IndexOf(fields[5])
-                });
+                Course course = new Course();
+                course.Year = year;
+                course.Semester = semester;
+                course.Name = fields[2];
+                course.Category = fields[3];
+                course.Credits = credits;
+                course.GradeIndex = cmb_grade.Items.IndexOf(fields[5]);
+                loaded.Add(course);
             }
 
             return loaded;
