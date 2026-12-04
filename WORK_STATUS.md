@@ -36,6 +36,13 @@
 - Linux에서 .NET Framework 4.8 기준 Debug·Release 빌드를 통과했다. 임시 검사에서 기존 형식 읽기, 저장 바이트 일치, 19개 항목의 배열 확장, 빈 목록, 잘못된 행 거부, 평점 표시를 확인했다. 디자이너와 폼 리소스 파일은 변경되지 않았다.
 - 브랜치는 visual-studio-template이다. Windows에서 실제 폼 실행과 편집·파일 대화상자는 아래 순서로 확인한다.
 
+## Subject 명명과 double 평점
+
+- 과목 모델과 관련 변수·메서드·컨트롤을 Subject 기준으로 정리했다. 컨트롤 이름을 제외한 디자이너 코드와 이벤트 연결 9개를 대조했다.
+- 평점 계산을 double로 통일했다. Math.Round에서 중간값을 0에서 멀어지는 방향으로 반올림해 기존 .NET Framework의 소수점 둘째 자리 표시를 유지한다.
+- 과목명과 선택 항목 검사는 Trim과 반복문을 사용한다. 숫자는 int.Parse로 읽고 형식 오류와 범위 초과를 해당 줄의 오류로 표시한다. NumberStyles.None과 CultureInfo.InvariantCulture는 기존 파일 숫자 규칙을, UTF8Encoding은 BOM과 잘못된 UTF-8 검사를 유지한다. Array.Resize와 DataGridViewRow.Tag는 배열의 크기 조정과 화면 행에 연결된 과목을 찾는 데 사용한다.
+- Linux에서 .NET Framework 4.8 대상 Debug·Release 빌드, 기존 저장 파일 왕복, 잘못된 숫자와 범위 초과 거부, 평점 중간값 반올림을 확인했다. Windows 실행과 Visual Studio 디자인 탭은 아래 절차로 확인한다.
+
 ## Windows에서 확인할 항목
 
 1. 루트의 .slnx를 열고 `Form1.cs`의 디자이너에서 입력란, 목록, 버튼을 선택하고 속성을 편집할 수 있는지 확인한다. 저장 버튼을 선택하고 F4로 속성 창을 열어 번개 아이콘의 `Click` 항목에 `btn_save_Click`이 표시되는지 확인한다. 해당 항목의 메서드 목록을 열거나 값 영역을 더블 클릭해 `btn_save_Click`으로 이동하는지 확인한다. 솔루션을 빌드하고 F5로 실행한다.
