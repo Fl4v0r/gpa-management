@@ -43,6 +43,11 @@
 - 과목명과 선택 항목 검사는 Trim과 반복문을 사용한다. 숫자는 int.Parse로 읽고 형식 오류와 범위 초과를 해당 줄의 오류로 표시한다. NumberStyles.None과 CultureInfo.InvariantCulture는 기존 파일 숫자 규칙을, UTF8Encoding은 BOM과 잘못된 UTF-8 검사를 유지한다. Array.Resize와 DataGridViewRow.Tag는 배열의 크기 조정과 화면 행에 연결된 과목을 찾는 데 사용한다.
 - Linux에서 .NET Framework 4.8 대상 Debug·Release 빌드, 기존 저장 파일 왕복, 잘못된 숫자와 범위 초과 거부, 평점 중간값 반올림을 확인했다. Windows 실행과 Visual Studio 디자인 탭은 아래 절차로 확인한다.
 
+## 한정자와 주석 정리
+
+- 평점 배열을 인스턴스 필드로 두고 보조 메서드 7개의 주석을 함수의 역할 중심으로 정리했다.
+- Linux에서 .NET Framework 4.8 대상 Debug·Release 빌드를 확인했다. Windows 실행과 디자인 탭 확인은 아래 절차를 따른다.
+
 ## Windows에서 확인할 항목
 
 1. 루트의 .slnx를 열고 `Form1.cs`의 디자이너에서 입력란, 목록, 버튼을 선택하고 속성을 편집할 수 있는지 확인한다. 저장 버튼을 선택하고 F4로 속성 창을 열어 번개 아이콘의 `Click` 항목에 `btn_save_Click`이 표시되는지 확인한다. 해당 항목의 메서드 목록을 열거나 값 영역을 더블 클릭해 `btn_save_Click`으로 이동하는지 확인한다. 솔루션을 빌드하고 F5로 실행한다.

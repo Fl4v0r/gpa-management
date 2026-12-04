@@ -9,7 +9,7 @@ namespace GPAManagement_2023100886_seojinwoo
     public partial class Form1 : Form
     {
         private const string FileHeader = "GPAManagement\t1";
-        private static readonly double[] GradePoints = { 4.5, 4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.0, 0 };
+        private double[] GradePoints = { 4.5, 4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.0, 0 };
 
         private Subject[] subjects = new Subject[0];
 
@@ -35,7 +35,7 @@ namespace GPAManagement_2023100886_seojinwoo
             RefreshSubjects();
         }
 
-        // 선택한 표 행에 연결된 과목을 반환한다.
+        // 선택한 과목을 반환하는 함수
         private Subject SelectedSubject()
         {
             if (dgv_subjects.SelectedRows.Count == 0)
@@ -59,7 +59,7 @@ namespace GPAManagement_2023100886_seojinwoo
             cmb_grade.SelectedIndex = subject.GradeIndex;
         }
 
-        // 입력값을 확인하고 과목 정보에 반영한다.
+        // 입력값을 확인하고 과목에 반영하는 함수
         private bool ReadSubjectInput(Subject subject)
         {
             string name = tb_subject_name.Text.Trim();
@@ -78,8 +78,8 @@ namespace GPAManagement_2023100886_seojinwoo
             return true;
         }
 
-        // 과목명이 비어 있거나 파일 구분 문자를 포함하는지 확인한다.
-        private static bool ValidSubjectName(string name)
+        // 과목명 유효성 검사 함수
+        private bool ValidSubjectName(string name)
         {
             if (name == null || name.Trim() == "")
                 return false;
@@ -129,7 +129,6 @@ namespace GPAManagement_2023100886_seojinwoo
             {
                 if (subjects[index] == selected)
                 {
-                    // 삭제한 자리 뒤의 과목을 한 칸씩 앞으로 옮긴다.
                     for (int next = index + 1; next < subjects.Length; next++)
                         subjects[next - 1] = subjects[next];
 
@@ -140,7 +139,7 @@ namespace GPAManagement_2023100886_seojinwoo
             }
         }
 
-        // 선택한 학기의 목록을 다시 그리고 학기별·전체 평점을 갱신한다.
+        // 과목 목록과 평균 평점을 갱신하는 함수
         private void RefreshSubjects()
         {
             int year = cmb_year.SelectedIndex + 1;
@@ -154,7 +153,6 @@ namespace GPAManagement_2023100886_seojinwoo
             long totalCredits = 0;
             dgv_subjects.Rows.Clear();
 
-            // 과목별 평점에 학점을 곱하고, 합계를 해당 범위의 학점 합계로 나눈다.
             foreach (Subject subject in subjects)
             {
                 double points = GradePoints[subject.GradeIndex] * subject.Credits;
@@ -171,7 +169,6 @@ namespace GPAManagement_2023100886_seojinwoo
                 dgv_subjects.Rows[row].Tag = subject;
             }
 
-            // 행을 다시 채우면 자동으로 선택될 수 있으므로 입력란도 초기화한다.
             dgv_subjects.ClearSelection();
             btn_edit.Enabled = false;
             btn_delete.Enabled = false;
@@ -183,13 +180,12 @@ namespace GPAManagement_2023100886_seojinwoo
             lbl_totalGpa.Text = "전체 평균 평점  " + FormatGpa(totalPoints, totalCredits);
         }
 
-        // 가중 평점을 소수점 둘째 자리까지 표시한다.
-        private static string FormatGpa(double points, long credits)
+        // 평균 평점 계산 및 표시용 함수
+        private string FormatGpa(double points, long credits)
         {
             if (credits == 0)
                 return "—";
 
-            // 100을 곱한 값으로 먼저 계산해 기존의 소수점 둘째 자리 반올림을 유지한다.
             double average = Math.Round(points * 100 / credits, MidpointRounding.AwayFromZero) / 100;
             return average.ToString("0.00") + " / 4.50";
         }
@@ -205,7 +201,6 @@ namespace GPAManagement_2023100886_seojinwoo
 
                 try
                 {
-                    // UTF-8 BOM을 포함해 이전 버전과 같은 형식으로 저장한다.
                     using (StreamWriter writer = new StreamWriter(dialog.FileName, false, new UTF8Encoding(true)))
                     {
                         writer.WriteLine(FileHeader);
@@ -267,13 +262,11 @@ namespace GPAManagement_2023100886_seojinwoo
             }
         }
 
-        // 파일을 한 줄씩 검사해 과목 배열로 읽는다.
+        // 파일을 검사하고 과목 배열로 읽는 함수
         private Subject[] ReadSubjects(string path)
         {
-            // 검사가 끝날 때까지 기존 목록과 별도 배열에 보관한다.
             Subject[] loaded = new Subject[8];
             int count = 0;
-            // 잘못된 UTF-8 바이트를 만나면 읽기를 중단한다.
             using (StreamReader reader = new StreamReader(path, new UTF8Encoding(false, true)))
             {
                 if (reader.ReadLine() != FileHeader)
@@ -292,7 +285,6 @@ namespace GPAManagement_2023100886_seojinwoo
                     int credits;
                     try
                     {
-                        // 부호와 공백을 허용하지 않아 기존 파일의 숫자 규칙을 유지한다.
                         year = int.Parse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture);
                         semester = int.Parse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture);
                         credits = int.Parse(fields[4], NumberStyles.None, CultureInfo.InvariantCulture);
@@ -354,7 +346,7 @@ namespace GPAManagement_2023100886_seojinwoo
             return loaded;
         }
 
-        // 저장이나 불러오기에 실패한 이유를 보여 준다.
+        // 파일 입출력 오류 메시지를 표시하는 함수
         private void ShowFileError(string action, Exception error)
         {
             MessageBox.Show(this, action + "에 실패했습니다.\n" + error.Message,
