@@ -54,7 +54,23 @@ namespace GPAManagement_2023100886_seojinwoo
             if (dgv_subjects.SelectedRows.Count == 0)
                 return null;
 
-            return (Subject)dgv_subjects.SelectedRows[0].Tag;
+            int selectedRow = dgv_subjects.SelectedRows[0].Index;
+            int year = cmb_year.SelectedIndex + 1;
+            int semester = cmb_semester.SelectedIndex + 1;
+            int row = 0;
+
+            foreach (Subject subject in subjects)
+            {
+                if (subject.Year == year && subject.Semester == semester)
+                {
+                    if (row == selectedRow)
+                        return subject;
+
+                    row++;
+                }
+            }
+
+            return null;
         }
 
         private void dgv_subjects_SelectionChanged(object sender, EventArgs e)
@@ -170,9 +186,8 @@ namespace GPAManagement_2023100886_seojinwoo
                 if (!inSelectedTerm)
                     continue;
 
-                int row = dgv_subjects.Rows.Add(subject.Name, subject.Category, subject.Credits,
+                dgv_subjects.Rows.Add(subject.Name, subject.Category, subject.Credits,
                     cmb_grade.Items[subject.GradeIndex]);
-                dgv_subjects.Rows[row].Tag = subject;
             }
 
             dgv_subjects.ClearSelection();
@@ -204,7 +219,6 @@ namespace GPAManagement_2023100886_seojinwoo
             dialog.FileName = "my-grades.txt";
             DialogResult result = dialog.ShowDialog();
             string path = dialog.FileName;
-            dialog.Dispose();
             if (result != DialogResult.OK)
                 return;
 
@@ -221,28 +235,39 @@ namespace GPAManagement_2023100886_seojinwoo
                 }
             }
 
+            StreamWriter writer = null;
+            string error = "";
             try
             {
-                StreamWriter writer = new StreamWriter(path);
-                try
+                writer = new StreamWriter(path);
+                writer.WriteLine(FileHeader);
+                foreach (Subject subject in subjects)
                 {
-                    writer.WriteLine(FileHeader);
-                    foreach (Subject subject in subjects)
-                    {
-                        string line = subject.Year + "\t" + subject.Semester + "\t" + subject.Name + "\t" +
-                            subject.Category + "\t" + subject.Credits + "\t" + cmb_grade.Items[subject.GradeIndex];
-                        writer.WriteLine(line);
-                    }
-                }
-                finally
-                {
-                    writer.Close();
+                    string line = subject.Year + "\t" + subject.Semester + "\t" + subject.Name + "\t" +
+                        subject.Category + "\t" + subject.Credits + "\t" + cmb_grade.Items[subject.GradeIndex];
+                    writer.WriteLine(line);
                 }
             }
             catch (Exception e)
             {
-                MessageBox.Show(this, "저장에 실패했습니다.\n" + e.Message, Text, MessageBoxButtons.OK);
+                error = e.Message;
             }
+
+            if (writer != null)
+            {
+                try
+                {
+                    writer.Close();
+                }
+                catch (Exception e)
+                {
+                    if (error == "")
+                        error = e.Message;
+                }
+            }
+
+            if (error != "")
+                MessageBox.Show(this, "저장에 실패했습니다.\n" + error, Text, MessageBoxButtons.OK);
         }
 
         private void btn_load_Click(object sender, EventArgs eventArgs)
@@ -251,7 +276,6 @@ namespace GPAManagement_2023100886_seojinwoo
             dialog.Filter = "텍스트 파일 (*.txt)|*.txt";
             DialogResult result = dialog.ShowDialog();
             string path = dialog.FileName;
-            dialog.Dispose();
             if (result != DialogResult.OK)
                 return;
 
@@ -285,6 +309,7 @@ namespace GPAManagement_2023100886_seojinwoo
             {
                 if (reader.ReadLine() != FileHeader)
                 {
+                    reader.Close();
                     MessageBox.Show(this, "학점 관리 프로그램에서 저장한 텍스트 파일을 선택하세요.");
                     return null;
                 }
@@ -295,6 +320,7 @@ namespace GPAManagement_2023100886_seojinwoo
                     string[] fields = line.Split('\t');
                     if (fields.Length != 6)
                     {
+                        reader.Close();
                         MessageBox.Show(this, "파일의 과목 정보가 올바르지 않습니다.");
                         return null;
                     }
@@ -328,6 +354,7 @@ namespace GPAManagement_2023100886_seojinwoo
                         credits < num_credits.Minimum || credits > num_credits.Maximum ||
                         fields[2].Trim() == "" || !categoryFound || gradeIndex == -1)
                     {
+                        reader.Close();
                         MessageBox.Show(this, "파일의 과목 정보가 올바르지 않습니다.");
                         return null;
                     }
@@ -346,11 +373,14 @@ namespace GPAManagement_2023100886_seojinwoo
                 }
             }
 
-            finally
+            catch (Exception e)
             {
                 reader.Close();
+                MessageBox.Show(this, "불러오기에 실패했습니다.\n" + e.Message, Text, MessageBoxButtons.OK);
+                return null;
             }
 
+            reader.Close();
             return loaded;
         }
     }
